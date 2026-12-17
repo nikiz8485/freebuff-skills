@@ -1,0 +1,36 @@
+{
+  "name": "freebuff-skills",
+  "version": "0.1.0",
+  "description": "Freebuff add-on: list, check and flatten skills in .agents/skills and ~/.agents/skills (nested skill folders are not discovered by Freebuff).",
+  "type": "module",
+  "bin": {
+    "freebuff-skills": "src/cli.mjs"
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "list": "node src/cli.mjs list",
+    "check": "node src/cli.mjs check"
+  },
+  "keywords": [
+    "freebuff",
+    "skills",
+    "agents",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nikiz8485/freebuff-skills.git"
+  },
+  "homepage": "https://github.com/nikiz8485/freebuff-skills#readme",
+  "bugs": {
+    "url": "https://github.com/nikiz8485/freebuff-skills/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
