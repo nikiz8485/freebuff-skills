@@ -1,7 +1,7 @@
 {
   "name": "freebuff-skills",
-  "version": "0.1.0",
-  "description": "Freebuff add-on: list, check and flatten skills in .agents/skills and ~/.agents/skills (nested skill folders are not discovered by Freebuff).",
+  "version": "0.2.0",
+  "description": "Freebuff add-on: list, check and flatten skills, and explain why Freebuff skips a skill in .agents/skills or .claude/skills.",
   "type": "module",
   "bin": {
     "freebuff-skills": "src/cli.mjs"
@@ -12,6 +12,7 @@
     "LICENSE"
   ],
   "scripts": {
+    "test": "node --test test/*.test.mjs",
     "list": "node src/cli.mjs list",
     "check": "node src/cli.mjs check"
   },

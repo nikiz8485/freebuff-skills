@@ -4,14 +4,22 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { skillRoots, findSkills, flattenSkills } from "./lib.mjs";
+import { skillRoots, scanRoot, flattenSkills } from "./lib.mjs";
+
+function scopeFlag(scope) {
+  return scope === "home" ? " --home" : " --project";
+}
 
 function cmdList() {
-  for (const { scope, dir } of skillRoots()) {
-    const skills = findSkills(dir);
-    console.log(`${scope}: ${dir} (${skills.length} skill(s))`);
+  for (const { scope, client, dir } of skillRoots()) {
+    const { skills } = scanRoot(dir);
+    console.log(`${scope} (${client}): ${dir} (${skills.length} skill(s))`);
     for (const s of skills) {
-      console.log(`  ${s.nested ? "[nested] " : ""}${s.name}${s.description ? " - " + s.description : ""}`);
+      const tags = [];
+      if (s.nested) tags.push("nested");
+      if (s.issue) tags.push(`skipped: ${s.issue}`);
+      const tag = tags.length ? `[${tags.join("; ")}] ` : "";
+      console.log(`  ${tag}${s.name}${s.description ? " - " + s.description : ""}`);
     }
   }
 }
@@ -19,37 +27,55 @@ function cmdList() {
 function cmdCheck() {
   let problems = 0;
   let found = 0;
-  for (const { scope, dir } of skillRoots()) {
-    const skills = findSkills(dir);
+  let willLoad = 0;
+  const loadedByName = new Map();
+
+  for (const { scope, client, dir } of skillRoots()) {
+    if (!fs.existsSync(dir)) continue;
+    const { skills, problems: rootProblems } = scanRoot(dir);
     found += skills.length;
-    if (skills.length === 0) continue;
-    const nested = skills.filter((s) => s.nested);
-    if (nested.length > 0) {
-      problems += nested.length;
-      for (const s of nested) {
+
+    for (const p of rootProblems) {
+      if (p.type === "nested") {
+        problems++;
         console.log(
-          `PROBLEM  ${path.join(dir, s.rel)}: nested skill. Freebuff discovers only top-level skill folders (issue #1784). Run: freebuff-skills flatten${scope === "home" ? " --home" : " --project"}`
+          `PROBLEM  ${path.join(dir, p.skill.rel)}: ${p.message}. Run: freebuff-skills flatten${scopeFlag(scope)}`
+        );
+      } else if (p.type === "wrong-place") {
+        problems++;
+        console.log(`PROBLEM  ${p.file}: ${p.message}`);
+      } else {
+        problems++;
+        const hint = p.hint ? ` Hint: ${p.hint}.` : "";
+        console.log(`PROBLEM  ${p.skill.dir}: ${p.message}.${hint}`);
+      }
+    }
+
+    for (const s of skills) {
+      if (s.nested || s.issue) continue;
+      willLoad++;
+      const previous = loadedByName.get(s.name);
+      if (previous) {
+        console.log(
+          `INFO     '${s.name}' in ${dir} overrides the copy in ${previous.dir} (${scope} ${client} wins).`
         );
       }
-    }
-    for (const s of skills) {
-      if (!s.hasFrontmatter) {
-        problems++;
-        console.log(`${s.dir}/SKILL.md: no YAML frontmatter (--- name: ... description: ... ---). Freebuff may not load the skill.`);
-      } else if (!s.description) {
-        problems++;
-        console.log(`${s.dir}/SKILL.md: missing description in frontmatter.`);
-      }
-    }
-    if (scope === "project") {
-      console.log(`INFO     ${dir}: project skills work in the CLI, but Desktop may not list them (issue #1618).`);
+      loadedByName.set(s.name, { dir, scope, client });
     }
   }
+
   if (found === 0) {
-    console.log("No skills found in .agents/skills or ~/.agents/skills.");
+    console.log("No skills found in .claude/skills or .agents/skills (project or home).");
     return;
   }
-  if (problems > 0) process.exitCode = 1;
+  if (problems > 0) {
+    console.log(`\n${problems} problem(s) found. ${willLoad} of ${found} skill folder(s) will load.`);
+    console.log("The CLI loads skills at startup: restart Freebuff after you fix them.");
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`No problems found. ${willLoad} skill(s) will load.`);
+  console.log("The CLI loads skills at startup: restart Freebuff after adding or changing a skill.");
 }
 
 function cmdFlatten(args) {
@@ -77,7 +103,10 @@ function cmdFlatten(args) {
     }
   }
   if (dryRun) console.log("Dry run: no files changed.");
-  else if (changed === 0) console.log("Nothing to flatten.");
+  else {
+    if (changed === 0) console.log("Nothing to flatten.");
+    else console.log("Restart Freebuff, then run `freebuff-skills check` to confirm every skill loads.");
+  }
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
